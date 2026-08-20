@@ -1,5 +1,18 @@
 # pH 传感器模块使用说明
 
+## 📦 上位机模块
+
+本目录的上位机模块为 [ph_sensor.py](https://github.com/wangzhidong2/PhysChem-DigitizerP/blob/main/传感器代码/ph传感器/ph_sensor.py)，识别区声明：
+
+| 字段 | 值 |
+|------|-----|
+| 模块名 | pH传感器 |
+| 图标 | pH |
+| 类别 | chemistry |
+| 主类 | `PhSensorWidget` |
+
+支持单点 / 两点 / 三点校准，校准参数保存在 `sensor_config.json`。
+
 ## 🔗 模块介绍
 
 详细模块介绍请参考：[DFRobot SEN0161 pH 计 Wiki](https://wiki.dfrobot.com.cn/_SKU_SEN0161_pH_meter_pH%E8%AE%A1)
@@ -31,7 +44,7 @@ ESP32-S3 开发板       pH 放大模块
    GND            →      G (另一个GND引脚，增强稳定性)
 ```
 
-**固件代码**: [ph esp32.ino](ph esp32.ino)
+**固件代码**: [ph esp32.ino](https://github.com/wangzhidong2/PhysChem-DigitizerP/blob/main/传感器代码/ph传感器/ph%20esp32.ino)
 
 **引脚定义** (来自固件):
 ```cpp
@@ -121,6 +134,45 @@ pH 9.18 → ADC 2030
 **单点校准示例**（中性参考点 + Nernst 斜率）：
 ```
 pH 7.00 → ADC 2300  （仅需要一个参考点，其余由理论斜率计算）
+```
+
+### 代码实现
+
+参考 [ph_sensor.py](https://github.com/wangzhidong2/PhysChem-DigitizerP/blob/main/传感器代码/ph传感器/ph_sensor.py) 中的校准相关方法：
+
+```python
+def calculate_calibration_coefficients(self):
+    """根据校准点数量自动选择拟合方法"""
+    ph_values = [p[0] for p in self.calibration_points]
+    adc_values = [p[1] for p in self.calibration_points]
+    n_points = len(ph_values)
+
+    if n_points == 1:
+        # 单点校准：使用 Nernst 理论斜率
+        pass  # 使用固定斜率计算
+    elif n_points == 2:
+        # 两点校准：线性拟合
+        coefficients = np.polyfit(adc_values, ph_values, 1)
+        self.cal_coeffs = coefficients  # [k, b]
+    elif n_points >= 3:
+        # 三点校准：二次多项式拟合
+        coefficients = np.polyfit(adc_values, ph_values, 2)
+        self.cal_coeffs = coefficients  # [a, b, c]
+
+def adc_to_ph(self, adc_value):
+    """将ADC原始值转换为pH值"""
+    # 根据校准模式动态选择转换公式
+    ...
+```
+
+### 默认校准参数
+
+```python
+default_calibration = [
+    (4.00, 2555),   # 酸性缓冲液 (pH 4.00 → ADC 2555)
+    (6.86, 2281),   # 中性缓冲液 (pH 6.86 → ADC 2281)
+    (9.18, 2030)    # 碱性缓冲液 (pH 9.18 → ADC 2030)
+]
 ```
 
 ---
